@@ -1,7 +1,7 @@
-/* Letter — SAMPLE DATA ONLY.
-   Every person, company, address and message below is made up for the UI preview.
+/* Letter — local mail data.
+   Every person, company, address and message below is made up.
    Domains use .example so nothing here can be mistaken for a real mailbox. */
-window.SAMPLE = (() => {
+window.MAIL_DATA = (() => {
   const me = { name: 'Alex Rivera', email: 'alex.rivera@example.com', photo: 'p3' };
 
   const accounts = [
@@ -30,7 +30,7 @@ window.SAMPLE = (() => {
       id: 'm1', acct: 'g', folder: 'inbox', ago: 18, unread: true, starred: false, tags: ['work'],
       from: { name: 'Maya Chen', email: 'maya@studionorth.example', photo: 'p1' },
       to: [me], subject: 'Homepage review — final round',
-      body: p('Hi Alex,', 'Round four is up. We tightened the hero copy, swapped the stock photo for the product shot you liked, and moved pricing above the fold on mobile.', 'Could you give a final yes or no by <strong>Friday</strong>? If it\'s a yes, we hand off to engineering on Monday. The full deck is attached, and there\'s a live preview at <a href="#" onclick="return false">studionorth.example/letter-v4</a>.', 'Thanks!<br>Maya'),
+      body: p('Hi Alex,', 'Round four is up. We tightened the hero copy, swapped the stock photo for the product shot you liked, and moved pricing above the fold on mobile.', 'Could you give a final yes or no by <strong>Friday</strong>? If it\'s a yes, we hand off to engineering on Monday. The full deck is attached, and there\'s a live link at <a href="#" onclick="return false">studionorth.example/letter-v4</a>.', 'Thanks!<br>Maya'),
       attachments: [{ name: 'homepage-v4.pdf', size: '2.4 MB' }, { name: 'homepage-mobile.png', size: '860 KB' }],
       ai: { summary: 'Maya shared the fourth homepage design: new hero copy, the product photo, and pricing moved up on mobile. Engineering starts Monday if you approve.', needs: 'Reply by Friday with a yes or no', kind: 'reply' },
       thread: [
@@ -42,7 +42,7 @@ window.SAMPLE = (() => {
       id: 'm2', acct: 'g', folder: 'inbox', ago: 52, unread: true, starred: false, tags: ['travel'],
       from: { name: 'Lisbon Stays', email: 'bookings@lisbonstays.example', photo: null },
       to: [me], subject: 'Confirm your booking: 3 nights in Alfama',
-      body: p('Hello Alex,', 'Your host has accepted your request for <strong>Casa do Miradouro</strong>, Dec 19 – 22. Please confirm within 48 hours to hold the dates.') + '<img class="inline-img" alt="Sample illustration of a rooftop terrace" src="IMG_TERRACE">' + p('Check-in from 3:00 PM · 2 guests · Total €486', '<a href="#" onclick="return false">Confirm booking</a> · <a href="#" onclick="return false">View the listing</a>'),
+      body: p('Hello Alex,', 'Your host has accepted your request for <strong>Casa do Miradouro</strong>, Dec 19 – 22. Please confirm within 48 hours to hold the dates.') + p('Check-in from 3:00 PM · 2 guests · Total €486', '<a href="#" onclick="return false">Confirm booking</a> · <a href="#" onclick="return false">View the listing</a>'),
       attachments: [],
       ai: { summary: 'The host accepted your stay at Casa do Miradouro, Dec 19–22, for two guests (€486 total). The hold expires in 48 hours.', needs: 'Action: confirm the booking by Dec 10', kind: 'action' },
     },
@@ -58,7 +58,7 @@ window.SAMPLE = (() => {
       id: 'm4', acct: 'p', folder: 'inbox', ago: 4 * H + 25, unread: false, starred: false, tags: ['finance'],
       from: { name: 'Northwind Bank', email: 'statements@northwind.example', photo: null },
       to: [me], subject: 'Your December statement is ready',
-      body: p('Your statement for the period ending Dec 7 is now available. Nothing is due, as your balance is paid automatically.', 'This is a sample message. Northwind Bank is not a real company.'),
+      body: p('Your statement for the period ending Dec 7 is now available. Nothing is due, as your balance is paid automatically.'),
       attachments: [{ name: 'statement-dec.pdf', size: '312 KB' }],
       ai: { summary: 'Your December statement is ready. The balance is paid automatically, so nothing is due.', needs: 'No action needed', kind: 'none' },
     },
@@ -82,7 +82,7 @@ window.SAMPLE = (() => {
       id: 'm7', acct: 'p', folder: 'inbox', ago: 1 * D + 8 * H, unread: false, starred: true, tags: ['family'],
       from: { name: 'Sam Okafor', email: 'sam.okafor@proton.example', photo: 'p4' },
       to: [me], subject: 'Photos from the hike',
-      body: p('Finally got these off my camera. The ridge one is my favourite. Frame-worthy?') + '<img class="inline-img" alt="Sample illustration of a mountain ridge" src="IMG_RIDGE">' + p('Sam'),
+      body: p('Finally got these off my camera. The ridge one is my favourite. Frame-worthy?', 'Sam'),
       attachments: [{ name: 'ridge.jpg', size: '3.1 MB' }, { name: 'lake.jpg', size: '2.8 MB' }, { name: 'summit.jpg', size: '3.4 MB' }],
       ai: { summary: 'Sam sent three photos from your hike and asks if the ridge shot is frame-worthy.', needs: 'No action needed', kind: 'none' },
     },
