@@ -240,9 +240,8 @@ function moveMenuFocus(delta, edge) {
   const n = edge === 'home' ? 0 : edge === 'end' ? rows.length - 1 : (cur + delta + rows.length) % rows.length;
   rows[n].focus({ preventScroll: false });
 }
-document.addEventListener('pointerdown', e => {
-  if (MENU.el && !MENU.el.contains(e.target) && !MENU.anchor?.contains(e.target)) closeMenu();
-}, true);
+const outsideClose = e => { if (MENU.el && !MENU.el.contains(e.target) && !MENU.anchor?.contains(e.target)) closeMenu(); };
+['pointerdown', 'mousedown', 'touchstart'].forEach(t => document.addEventListener(t, outsideClose, { capture: true, passive: true }));
 document.addEventListener('scroll', e => { if (MENU.el && !MENU.el.contains(e.target) && !MENU.combo) closeMenu(); }, true);
 addEventListener('resize', () => closeMenu(true));
 
@@ -558,8 +557,9 @@ function openDropdown(btn) {
 }
 
 /* ---------- Overlays (compose sheet, settings) ---------- */
-function showOverlay(root) {
-  root.classList.remove('leave'); root.classList.add('enter');
+function showOverlay(root, paint) {
+  root.classList.remove('leave'); root.classList.add('enter');   // start hidden before the first paint
+  paint();
   void root.offsetWidth;
   requestAnimationFrame(() => root.classList.remove('enter'));
 }
@@ -590,8 +590,7 @@ function openCompose({ mode, msg, draft } = {}) {
   if (draft) { c = { ...c, to: draft.to.map(t => ({ ...t })), subject: draft.subject, body: plain(draft.body), acct: draft.acct, draftId: draft.id, saved: 'Saved' }; }
   state.compose = c;
   closeMenu(true);
-  renderCompose();
-  showOverlay($('#compose-root'));
+  showOverlay($('#compose-root'), renderCompose);
   setTimeout(() => (c.to.length ? $('#c-body') : $('#c-to-input'))?.focus({ preventScroll: true }), 60);
 }
 function closeCompose(after) {
@@ -729,8 +728,7 @@ function openSettings(sec) {
   if (state.settings) { state.settings.sec = sec; state.settings.editTag = null; renderSettings(true); return; }
   lastFocus = document.activeElement;
   state.settings = { sec };
-  renderSettings();
-  showOverlay($('#settings-root'));
+  showOverlay($('#settings-root'), () => renderSettings());
   $('#settings-root .nav.sel')?.focus({ preventScroll: true });
 }
 function closeSettings() {
