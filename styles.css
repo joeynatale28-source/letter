@@ -450,6 +450,30 @@ button.ai-top:active { background: var(--press); }
 @media (min-width: 861px) { body:has(#settings-root:not(:empty)) .toast-wrap, body:has(#compose-root:not(:empty)) .toast-wrap { bottom: auto; top: calc(16px + var(--sat)); } }
 @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } }
 
+/* Compose docked in the reading pane (wide screens): same fields, laid out like a message being read */
+@media (min-width: 861px) {
+  #compose-root.docked .scrim { display: none; }
+  #compose-root.docked .sheet {
+    left: var(--dl); top: var(--dt); width: var(--dw); height: var(--dh); max-height: none; transform: none;
+    border-radius: 0; box-shadow: none; background: var(--bg); z-index: 30;
+    padding: 0 max(8px, calc((var(--dw) - 760px) / 2));
+  }
+  #compose-root.docked .sheet-h { min-height: 64px; padding-top: 6px; }
+  #compose-root.docked .sheet-h h2 { font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+  #compose-root.docked .sheet-f { border-top: 0; padding-bottom: calc(16px + var(--sab)); }
+  #compose-root.docked .compose-body { min-height: 0; }
+  #compose-root.docked .sheet > * { transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease); }
+  #compose-root.docked.enter .sheet, #compose-root.docked.leave .sheet { opacity: 0; transform: none; }
+  #compose-root.docked.enter .sheet > *, #compose-root.docked.leave .sheet > * { opacity: 0; transform: translateY(10px); }
+  #compose-root.docked .sheet > :nth-child(2) { transition-delay: 20ms; }
+  #compose-root.docked .sheet > :nth-child(3) { transition-delay: 40ms; }
+  #compose-root.docked .sheet > :nth-child(4) { transition-delay: 60ms; }
+  #compose-root.docked .sheet > :nth-child(n+5) { transition-delay: 80ms; }
+  #compose-root.docked.leave .sheet > * { transition-delay: 0ms; }
+  #compose-root.docked .sheet { transition: opacity var(--mid) var(--ease); }
+  body:has(#compose-root.docked:not(:empty)) .toast-wrap { top: auto; bottom: calc(84px + var(--sab)); }
+}
+
 /* ---------- Settings: a centered dialog, modeled on Daylight's ---------- */
 .settings-dialog {
   position: fixed; z-index: 50; left: 50%; top: 50%; transform: translate(-50%,-50%);
@@ -467,8 +491,7 @@ button.ai-top:active { background: var(--press); }
 .settings-pane { overflow-y: auto; overscroll-behavior: contain; }
 .pane-inner { max-width: 600px; margin: 0 auto; padding: 32px 36px calc(96px + var(--sab)); }
 .pane-inner.fresh { animation: readIn var(--mid) var(--ease); }
-.pane-inner h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.015em; padding-right: 40px; }
-.pane-sub { margin: 4px 0 24px; font-size: 13.5px; color: var(--ink3); }
+.pane-inner h2 { margin: 0 0 20px; font-size: 20px; font-weight: 650; letter-spacing: -.015em; padding-right: 40px; line-height: 36px; }
 .set-group { background: rgba(0,0,0,.18); box-shadow: inset 0 0 0 1px var(--line); border-radius: 16px; padding: 6px 20px; margin-bottom: 16px; }
 .set-group-title { font-size: 11px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: var(--ink3); padding: 14px 0 2px; }
 .set-row { display: flex; align-items: center; gap: 14px; min-height: var(--set-row); padding: 8px 0; width: 100%; text-align: left; border-bottom: 1px solid var(--line); }
