@@ -84,7 +84,7 @@ button:not(.tog)::after { content: ""; position: absolute; left: 50%; top: 50%; 
 .icon-btn.filled:active { background: rgba(255,255,255,.13); }
 .icon-btn.star.on { color: var(--ink); }
 
-.cols { display: grid; grid-template-columns: var(--side-w) var(--list-w) minmax(0,1fr); min-height: 0; }
+.cols { display: grid; grid-template-columns: var(--side-w) var(--list-w) minmax(0,1fr); min-height: 0; overflow: hidden; }   /* pane slides never widen the page */
 .pane { min-height: 0; display: flex; flex-direction: column; }
 
 /* ---------- Sidebar ---------- */
