@@ -10,11 +10,11 @@ window.SAMPLE = (() => {
   ];
 
   const tags = [
-    { id: 'work', name: 'Work', color: '#5B8DEF' },
-    { id: 'travel', name: 'Travel', color: '#3FB8AF' },
-    { id: 'finance', name: 'Finance', color: '#E0A84A' },
-    { id: 'family', name: 'Family', color: '#E26D9C' },
-    { id: 'receipts', name: 'Receipts', color: '#9B7BEA' },
+    { id: 'work', name: 'Work', color: '#6B9AF0' },
+    { id: 'travel', name: 'Travel', color: '#4DBDB3' },
+    { id: 'finance', name: 'Finance', color: '#E0AE57' },
+    { id: 'family', name: 'Family', color: '#E57FA6' },
+    { id: 'receipts', name: 'Receipts', color: '#A58BEF' },
   ];
 
   const customFolders = [
