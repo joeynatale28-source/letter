@@ -749,7 +749,7 @@ function settingsBody() {
     return `${group('Your tags', rows)}
     ${group('New tag', `<div class="set-row"><input class="inp" id="new-tag" placeholder="Tag name" aria-label="New tag name" style="flex:1"><button class="btn sm primary" data-tag-add>${ic('plus', 'sm')}Add tag</button></div>`)}`;
   }
-  if (sec === 'ai') return `${group('Summaries', row('Summaries', '', tog('ai', p.ai, 'Email summaries')) + row('Reply and action badges', '', tog('needs', p.needs, 'What it needs')))}`;
+  if (sec === 'ai') return `${group('', row('Summaries', '', tog('ai', p.ai, 'Email summaries')) + row('Reply and action badges', '', tog('needs', p.needs, 'What it needs')))}`;
   if (sec === 'about') return `
     ${group('Letter', row('Version', '', '<span class="v">0.1.0</span>') + row('Signed in as', '', `<span class="v">${mail(S.me.email)}</span>`) + row('Connected accounts', '', `<span class="v">${S.accounts.filter(a => a.connected).length}</span>`))}`;
   return '';
