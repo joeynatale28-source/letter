@@ -1,0 +1,28 @@
+# Letter: mail web app UI (preview)
+
+A dark, monochrome mail client interface. **UI only**: every message, person and account is made-up sample data (`data.js`, using `.example` domains). No backend, no real accounts, no real AI.
+
+## Run it
+
+No build step. Open `index.html` in a browser, or serve the folder:
+
+```sh
+npx serve .        # or: python3 -m http.server
+```
+
+## What's here
+
+- `index.html`: app shell (54px header, three columns)
+- `styles.css`: design tokens and all component styles (dark theme, Inter, pills)
+- `app.js`: rendering and interactions (vanilla JS, no dependencies)
+- `data.js`: sample accounts, folders, tags, messages, threads and AI summaries
+
+Screens: sidebar (accounts, mailboxes, custom folders, tags, profile), message list (date groups, avatars, unread dots, stars, attachment icons, tag chips, AI "Summary" and "Needs reply / Needs action" badges, All/Unread/Flagged filter, Compose), reading pane (AI summary card, collapsible; "Summarize" on long emails; threads; attachments; bottom action bar), compose sheet (recipient chips with suggestions, Cc/Bcc, attach, autosave to Drafts with a "Saved" indicator), search across all accounts with highlighting and filters, and Settings (Profile, Accounts, Appearance, Notifications, Tags, AI, About). Below 860px it becomes one column at a time with back navigation.
+
+Empty and loading states: Spam and Trash are empty by default; Settings → About → Preview states shows an empty Inbox and the loading skeletons. Deleting all tags shows "No tags yet".
+
+## Where real features will plug in
+
+- Accounts: `SAMPLE.accounts` and the Settings → Accounts "Connect" rows
+- AI: each message's `ai` field (`summary`, `needs`, `kind: reply | action | none`) drives the card and badges
+- Search: `visible()` in `app.js`
