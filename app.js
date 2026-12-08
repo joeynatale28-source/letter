@@ -312,7 +312,7 @@ function rowHTML(m, q, anim, n) {
   const a = acctById(m.acct);
   const tag = m.tags.map(tagById).find(Boolean);
   const status = state.prefs.needs && m.ai.kind !== 'none' ? `<span class="ai-badge needs" title="${esc(m.ai.needs)}">${ic(m.ai.kind === 'reply' ? 'reply' : 'check')}${m.ai.kind === 'reply' ? 'Needs reply' : 'Needs action'}</span>` : '';
-  const sum = state.prefs.ai ? `<span class="ai-badge hover-only" title="AI summary">${ic('spark')}Summary</span>` : '';
+  const sum = state.prefs.ai ? `<span class="ai-badge hover-only only-ic" title="Has an AI summary" aria-label="Has an AI summary">${ic('spark')}</span>` : '';
   const showAcct = state.folder === 'inbox' && !state.acct || hasQuery();
   const who = m.folder === 'sent' || m.folder === 'drafts' ? 'To: ' + m.to.map(t => t.name).join(', ') : m.from.name;
   return `<div class="row ${m.unread ? 'unread' : ''} ${state.sel === m.id ? 'sel' : ''} ${anim ? 'enter' : ''}"${anim ? ` style="animation-delay:${Math.min(n, 8) * 16}ms"` : ''} data-id="${m.id}" role="button" tabindex="0" aria-label="${esc(m.from.name)}: ${esc(m.subject)}${m.unread ? ', unread' : ''}">
