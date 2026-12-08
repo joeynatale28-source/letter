@@ -41,6 +41,15 @@ const P = {
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   letter: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
   lock: '<rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7z"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
+  italic: '<path d="M14 5h-4M14 19h-4M14.5 5 9.5 19"/>',
+  underline: '<path d="M7 4v7a5 5 0 0 0 10 0V4"/><path d="M5 20h14"/>',
+  textSize: '<path d="M4 18 8.5 6 13 18M5.5 14h6"/><path d="M15 18l2.75-7 2.75 7M15.8 16h3.9"/>',
+  ul: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  ol: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v4M4 9h3M4 14.5c0-.8.7-1.5 1.5-1.5S7 13.7 7 14.4c0 1.1-3 1.8-3 3.6h3"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  quote: '<path d="M6 17c-1.7 0-3-1.3-3-3V9a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6M16 17c-1.7 0-3-1.3-3-3V9a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2"/>',
+  clear: '<path d="M4 7V5h12v2M10 5l-3 14M7 19h4"/><path d="m15 13 6 6M21 13l-6 6"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
 };
 const ic = (n, cls = '') => `<svg class="svg ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -166,6 +175,31 @@ addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => {
    same positioning (flips up / sideways to stay on screen) and same keyboard behaviour. */
 let MENU = {};
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Glide: one highlight per group that slides from the old choice to the new one
+   (sidebar, settings rail, segmented controls), instead of jumping. */
+const GLIDE = {};
+function glide(container, selector, key) {
+  if (!container) return;
+  container.classList.add('has-glide');
+  let g = container.querySelector(':scope > .glide');
+  if (!g) { g = document.createElement('span'); g.className = 'glide'; g.setAttribute('aria-hidden', 'true'); container.prepend(g); }
+  const t = container.querySelector(selector);
+  if (!t) { g.style.opacity = 0; GLIDE[key] = null; return; }
+  if (!t.offsetWidth) return;   // hidden pane: measure next time it shows
+  const r = t.getBoundingClientRect(), c = container.getBoundingClientRect();
+  const pos = { x: r.left - c.left + container.scrollLeft - container.clientLeft, y: r.top - c.top + container.scrollTop - container.clientTop, w: r.width, h: r.height };
+  const prev = GLIDE[key]; GLIDE[key] = pos;
+  const set = q => { g.style.transform = `translate(${q.x}px, ${q.y}px)`; g.style.width = q.w + 'px'; g.style.height = q.h + 'px'; };
+  if (prev && !reduceMotion()) { g.style.transition = 'none'; set(prev); g.style.opacity = 1; void g.offsetWidth; g.style.transition = ''; }
+  set(pos); g.style.opacity = 1;
+}
+function glideAll() {
+  glide($('#side .side-scroll'), '.nav.sel', 'side');
+  glide($('#list-head .list-tools .seg'), 'button.on', 'filter');
+  glide($('#settings-root .settings-rail'), '.nav.sel', 'rail');
+  document.querySelectorAll('#settings-root [data-glide]').forEach(c => glide(c, 'button.on', c.dataset.glide));
+}
+addEventListener('resize', () => requestAnimationFrame(glideAll));
 function menuRowsHTML(items) {
   const radio = items.some(it => it.checked !== undefined);
   return items.map((it, i) => {
@@ -202,7 +236,7 @@ function openMenu(anchor, items, onPick, opts = {}) {
   placeMenu(el, (opts.rectEl || anchor).getBoundingClientRect());
   requestAnimationFrame(() => el.classList.add('in'));
   if (!opts.combo) anchor.setAttribute('aria-expanded', 'true');
-  MENU = { el, anchor, items, onPick, combo: !!opts.combo };
+  MENU = { el, anchor, items, onPick, combo: !!opts.combo, noRefocus: !!opts.noRefocus };
   el.addEventListener(opts.combo ? 'mousedown' : 'click', e => {
     const b = e.target.closest('.mi'); if (!b || b.disabled) return;
     e.preventDefault();
@@ -212,11 +246,11 @@ function openMenu(anchor, items, onPick, opts = {}) {
   else setActive(0);
 }
 function pickMenu(i) {
-  const { items, onPick, anchor, el, combo } = MENU;
+  const { items, onPick, anchor, el, combo, noRefocus } = MENU;
   const hadFocus = el && el.contains(document.activeElement);
   closeMenu();
   onPick?.(items[i].v, items[i]);
-  if (hadFocus && !combo && anchor?.isConnected && !MENU.el) anchor.focus({ preventScroll: true });
+  if (hadFocus && !combo && !noRefocus && anchor?.isConnected && !MENU.el) anchor.focus({ preventScroll: true });
 }
 function closeMenu(instant) {
   const { el, anchor, combo } = MENU;
@@ -275,6 +309,7 @@ function renderSide() {
   <div class="me">${av(S.me, 's32')}<span class="who"><b>${esc(S.me.name)}</b><span>${esc(S.me.email)}</span></span>
     <button class="icon-btn" data-open-settings="profile" aria-label="Settings" title="Settings">${ic('gear')}</button></div>`;
   $('#side .side-scroll').scrollTop = sc;
+  glide($('#side .side-scroll'), '.nav.sel', 'side');
 }
 
 /* ---------- Render: list ---------- */
@@ -306,6 +341,7 @@ function renderListHead() {
       ${dd('folder')}${dd('tag')}${dd('date')}
     </div>` : `<div class="list-tools"><div class="seg" role="tablist" aria-label="Filter">
       ${['all', 'unread', 'flagged'].map(k => `<button role="tab" aria-selected="${state.filter === k}" class="${state.filter === k ? 'on' : ''}" data-filter="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>`}`;
+  glide($('#list-head .list-tools .seg'), 'button.on', 'filter');
 }
 let listKey = '';
 function rowHTML(m, q, anim, n) {
@@ -454,8 +490,9 @@ function setPane(p) {
   state.pane = p;
 }
 function renderTop() {
+  requestAnimationFrame(() => glide($('#side .side-scroll'), '.nav.sel', 'side'));
   $('#app').dataset.pane = state.pane;
-  $('#top-title').textContent = state.pane === 'list' ? listTitle() : '';
+  $('#top-title').textContent = state.pane === 'list' ? listTitle() : state.pane === 'mailboxes' ? 'Mailboxes' : '';
   $('#back-lbl').textContent = state.pane === 'reading' ? listTitle() : 'Mailboxes';
 }
 function render() { renderTop(); renderSide(); renderListHead(); renderList(); renderRead(); }
@@ -607,6 +644,93 @@ function hideOverlay(root, done) {
   setTimeout(() => { done(); root.classList.remove('leave'); }, 240);
 }
 
+/* ---------- Rich text editor (Compose and Signature share it) ---------- */
+const SIZES = [['2', 'Small'], ['3', 'Normal'], ['5', 'Large'], ['6', 'Heading']];
+let RTE_RANGE = null;
+const editorHTML = (id, html, label, ph, cls = '') => `<div class="rte ${cls}">
+  <div class="rte-bar" role="toolbar" aria-label="Formatting" data-for="${id}">
+    <button class="rte-b" data-fmt="bold" aria-label="Bold" title="Bold" aria-pressed="false">${ic('bold', 'sm')}</button>
+    <button class="rte-b" data-fmt="italic" aria-label="Italic" title="Italic" aria-pressed="false">${ic('italic', 'sm')}</button>
+    <button class="rte-b" data-fmt="underline" aria-label="Underline" title="Underline" aria-pressed="false">${ic('underline', 'sm')}</button>
+    <i class="rte-sep"></i>
+    <button class="rte-b wide dd" data-fmt="size" aria-label="Text size" title="Text size" aria-haspopup="menu" aria-expanded="false">${ic('textSize', 'sm')}${ic('down', 'xs chev')}</button>
+    <i class="rte-sep"></i>
+    <button class="rte-b" data-fmt="insertUnorderedList" aria-label="Bulleted list" title="Bulleted list" aria-pressed="false">${ic('ul', 'sm')}</button>
+    <button class="rte-b" data-fmt="insertOrderedList" aria-label="Numbered list" title="Numbered list" aria-pressed="false">${ic('ol', 'sm')}</button>
+    <button class="rte-b" data-fmt="quote" aria-label="Quote" title="Quote">${ic('quote', 'sm')}</button>
+    <button class="rte-b" data-fmt="link" aria-label="Add link" title="Add link" aria-haspopup="dialog">${ic('link', 'sm')}</button>
+    <i class="rte-sep"></i>
+    <button class="rte-b" data-fmt="clear" aria-label="Clear formatting" title="Clear formatting">${ic('clear', 'sm')}</button>
+  </div>
+  <div class="rte-area" id="${id}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(label)}" data-ph="${esc(ph)}" spellcheck="true">${html}</div>
+</div>`;
+const inEditor = n => n && (n.nodeType === 1 ? n : n.parentElement)?.closest('.rte-area');
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection(); if (!sel.rangeCount) return;
+  const area = inEditor(sel.anchorNode); if (!area) return;
+  RTE_RANGE = { area, range: sel.getRangeAt(0).cloneRange() };
+  const bar = area.parentElement.querySelector('.rte-bar');
+  bar.querySelectorAll('[aria-pressed]').forEach(b => { let on = false; try { on = document.queryCommandState(b.dataset.fmt); } catch {} b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); });
+});
+function restoreRange(area) {
+  const sel = getSelection();
+  if (document.activeElement === area && sel.rangeCount && area.contains(sel.anchorNode)) return;   // already there: keep Chrome's pending bold/italic
+  area.focus({ preventScroll: true });
+  if (RTE_RANGE?.area === area) { sel.removeAllRanges(); sel.addRange(RTE_RANGE.range); }
+}
+function editorChanged(area) { area.dispatchEvent(new Event('input', { bubbles: true })); }
+function runFormat(btn) {
+  const area = $('#' + btn.closest('.rte-bar').dataset.for); if (!area) return;
+  const f = btn.dataset.fmt;
+  if (f === 'size') {
+    const cur = (() => { try { return String(document.queryCommandValue('fontSize') || '3'); } catch { return '3'; } })();
+    openMenu(btn, SIZES.map(([v, l]) => ({ v, label: l, checked: v === cur })), v => { restoreRange(area); document.execCommand('fontSize', false, v); editorChanged(area); }, { label: 'Text size', minWidth: 180, noRefocus: true });
+    return;
+  }
+  if (f === 'link') return openLinkPop(btn, area);
+  restoreRange(area);
+  if (f === 'quote') { let inQ = false; try { inQ = /blockquote/i.test(document.queryCommandValue('formatBlock')); } catch {} document.execCommand('formatBlock', false, inQ ? 'div' : 'blockquote'); }
+  else if (f === 'clear') { document.execCommand('removeFormat'); document.execCommand('unlink'); }
+  else document.execCommand(f);
+  editorChanged(area);
+  document.dispatchEvent(new Event('selectionchange'));
+}
+function openLinkPop(btn, area) {
+  closeMenu(true); $('#link-pop')?.remove();
+  const sel = RTE_RANGE?.area === area ? RTE_RANGE.range : null;
+  const pop = document.createElement('div');
+  pop.className = 'menu link-pop'; pop.id = 'link-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Add link');
+  pop.innerHTML = `<input class="inp" type="url" placeholder="https://" aria-label="Link address"><button class="btn sm primary">Add</button>`;
+  document.body.append(pop);
+  placeMenu(pop, btn.getBoundingClientRect());
+  requestAnimationFrame(() => pop.classList.add('in'));
+  const input = pop.querySelector('input'); input.focus();
+  const close = () => { pop.classList.add('out'); setTimeout(() => pop.remove(), 140); document.removeEventListener('pointerdown', outside, true); };
+  const outside = e => { if (!pop.contains(e.target)) close(); };
+  document.addEventListener('pointerdown', outside, true);
+  const apply = () => {
+    let url = input.value.trim(); if (!url) return close();
+    if (!/^(https?:|mailto:)/i.test(url)) url = (url.includes('@') && !url.includes('/') ? 'mailto:' : 'https://') + url;
+    restoreRange(area);
+    if (!sel || sel.collapsed) document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url.replace(/^mailto:/, ''))}</a>&nbsp;`);
+    else document.execCommand('createLink', false, url);
+    editorChanged(area); close();
+  };
+  pop.querySelector('button').onclick = apply;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); restoreRange(area); } });
+}
+// Toolbar buttons never take focus away from the text, so the selection stays put.
+document.addEventListener('mousedown', e => { if (e.target.closest('.rte-b')) e.preventDefault(); });
+// Paste as clean text, so mail never picks up stray fonts and colors.
+document.addEventListener('paste', e => {
+  const area = inEditor(e.target); if (!area) return;
+  e.preventDefault();
+  const text = e.clipboardData.getData('text/plain');
+  document.execCommand('insertHTML', false, esc(text).replace(/\n/g, '<br>'));
+});
+const txt2html = t => esc(t).replace(/\n/g, '<br>');
+const isBlank = html => !plain(html || '').trim();
+
 /* ---------- Compose ----------
    Wide screens: Compose opens in the reading pane, where mail is read, and rises into place.
    Phones: it stays a full-screen sheet. */
@@ -621,26 +745,34 @@ function dockCompose() {
 addEventListener('resize', () => { if (state.compose) { dockCompose(); const sh = $('#compose-root .sheet'); if (sh) sh.setAttribute('aria-modal', String(!isDocked())); } });
 let saveT;
 function openCompose({ mode, msg, draft } = {}) {
-  const sig = state.prefs.signature ? `\n\n${state.prefs.signature}` : '';
+  const sig = isBlank(state.prefs.signature) ? '' : `<div><br></div><div class="sig">${state.prefs.signature}</div>`;
   let c = { to: [], cc: [], bcc: [], showCc: false, subject: '', body: sig, acct: state.acct || 'g', atts: [], saved: '', draftId: null };
   if (!acctById(c.acct)?.connected) c.acct = (S.accounts.find(a => a.connected) || S.accounts[0]).id;
   if (msg) {
     c.acct = msg.acct;
     const reSubj = msg.subject.replace(/^(re|fwd):\s*/i, '');
-    if (mode === 'forward') { c.subject = 'Fwd: ' + reSubj; c.body = sig + `\n\n---------- Forwarded message ----------\nFrom: ${msg.from.name} <${msg.from.email}>\nSubject: ${msg.subject}\n\n${plain(msg.body)}`; c.atts = msg.attachments.map(a => ({ ...a })); }
+    if (mode === 'forward') { c.subject = 'Fwd: ' + reSubj; c.body = `${sig}<div><br></div><blockquote>Forwarded message<br>From: ${esc(msg.from.name)} &lt;${esc(msg.from.email)}&gt;<br>Subject: ${esc(msg.subject)}<br><br>${txt2html(plain(msg.body))}</blockquote>`; c.atts = msg.attachments.map(a => ({ ...a })); }
     else {
       c.subject = 'Re: ' + reSubj; c.to = [{ ...msg.from }];
       if (mode === 'replyAll') c.cc = msg.to.filter(t => !S.accounts.some(a => a.email === t.email)).map(t => ({ ...t }));
       if (c.cc.length) c.showCc = true;
-      c.body = sig + `\n\nOn ${full(msg.date)}, ${msg.from.name} wrote:\n> ${plain(msg.body).slice(0, 400)}`;
+      c.body = `${sig}<div><br></div><blockquote>On ${esc(full(msg.date))}, ${esc(msg.from.name)} wrote:<br>${txt2html(plain(msg.body).slice(0, 400))}</blockquote>`;
     }
   }
-  if (draft) { c = { ...c, to: draft.to.map(t => ({ ...t })), subject: draft.subject, body: plain(draft.body), acct: draft.acct, draftId: draft.id, saved: 'Saved' }; }
+  if (draft) { c = { ...c, to: draft.to.map(t => ({ ...t })), subject: draft.subject, body: draft.body, acct: draft.acct, draftId: draft.id, saved: 'Saved' }; }
   state.compose = c;
   closeMenu(true);
   dockCompose();
   showOverlay($('#compose-root'), renderCompose);
-  setTimeout(() => (c.to.length ? $('#c-body') : $('#c-to-input'))?.focus({ preventScroll: true }), 60);
+  setTimeout(() => { if (c.to.length) caretStart($('#c-body')); else $('#c-to-input')?.focus({ preventScroll: true }); }, 60);
+}
+function caretStart(el) {
+  if (!el) return; el.focus({ preventScroll: true });
+  const r = document.createRange(); r.setStart(el, 0); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+}
+function caretEnd(el) {
+  if (!el) return; el.focus({ preventScroll: true });
+  const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
 }
 function closeCompose(after) {
   if (!state.compose || state.compose.closing) return;
@@ -662,7 +794,7 @@ function saveDraft() {
     d = { id: 'd' + Date.now(), acct: c.acct, folder: 'drafts', unread: false, starred: false, tags: [], attachments: [], thread: [], from: { ...S.me }, ai: { summary: 'An unsent draft.', needs: 'Action: finish and send the draft', kind: 'action' } };
     msgs.push(d); c.draftId = d.id;
   }
-  Object.assign(d, { acct: c.acct, to: c.to.length ? c.to : [{ name: '(no recipient)', email: '' }], subject: c.subject || '(no subject)', body: `<p>${esc(c.body).replace(/\n/g, '<br>')}</p>`, date: new Date(), attachments: c.atts });
+  Object.assign(d, { acct: c.acct, to: c.to.length ? c.to : [{ name: '(no recipient)', email: '' }], subject: c.subject || '(no subject)', body: c.body, date: new Date(), attachments: c.atts });
   c.saved = 'Saved'; updateSaved(); renderSide();
   if (state.folder === 'drafts') renderList();
 }
@@ -677,7 +809,7 @@ function composeHTML(c) {
     <div class="field"><label>From</label><button class="dd dd-field" data-dd="from" aria-haspopup="menu" aria-expanded="false"><span><span class="from-name">${esc(from.name)} · </span>${esc(from.email)}</span>${ic('down', 'chev')}</button></div>
     ${rf('to', 'To')}${c.showCc ? rf('cc', 'Cc') + rf('bcc', 'Bcc') : ''}
     <div class="field"><label for="c-subj">Subject</label><input id="c-subj" value="${esc(c.subject)}" placeholder="What’s this about?"></div>
-    <textarea class="compose-body" id="c-body" placeholder="Write your message…" aria-label="Message">${esc(c.body)}</textarea>
+    ${editorHTML('c-body', c.body, 'Message', 'Write your message…', 'compose-rte')}
     ${c.atts.length ? `<div class="compose-atts">${c.atts.map((a, i) => `<span class="rchip" style="padding-left:10px">${ic('clip', 'xs')}<span class="t">${esc(a.name)}</span> <span style="color:var(--ink3);white-space:nowrap">${esc(a.size)}</span><button data-rm-att="${i}" aria-label="Remove attachment">${ic('x', 'xs')}</button></span>`).join('')}</div>` : ''}
     <div class="sheet-f"><label class="btn ghost" style="cursor:pointer">${ic('clip', 'sm')}Attach<input type="file" id="c-file" multiple hidden></label>
       <span class="spacer"></span>
@@ -699,7 +831,7 @@ function addRecipient(field, text) {
   rerenderCompose(field); autosave();
 }
 function rerenderCompose(focusField) {
-  const body = $('#c-body')?.value, subj = $('#c-subj')?.value;
+  const body = $('#c-body')?.innerHTML, subj = $('#c-subj')?.value;
   if (body != null) state.compose.body = body;
   if (subj != null) state.compose.subject = subj;
   renderCompose();
@@ -723,20 +855,23 @@ const row = (label, sub, ctl, lead = '') => `<div class="set-row">${lead}${k(lab
 const group = (title, rows) => `<section class="set-group">${title ? `<div class="set-group-title">${title}</div>` : ''}${rows}</section>`;
 const optRows = (key, opts, cur) => opts.map(([v, l, sub]) => `<button class="set-row opt" role="radio" aria-checked="${String(cur) === String(v)}" data-pref="${key}" data-val="${v}">${k(l, sub)}<span class="ck">${String(cur) === String(v) ? ic('check') : ''}</span></button>`).join('');
 const ddPill = (dd, label) => `<button class="dd dd-pill" data-dd="${dd}" aria-haspopup="menu" aria-expanded="false">${esc(label)}${ic('down', 'chev')}</button>`;
+const segCtl = (key, opts, cur) => `<div class="seg set-seg" role="radiogroup" aria-label="${key}" data-glide="seg:${key}">${opts.map(([v, l]) => `<button role="radio" aria-checked="${String(cur) === String(v)}" class="${String(cur) === String(v) ? 'on' : ''}" data-pref="${key}" data-val="${v}">${l}</button>`).join('')}</div>`;
+const themeCard = (v, l, on) => `<button class="theme-card ${on ? 'sel' : ''}" role="radio" aria-checked="${on}" data-pref="theme" data-val="${v}">
+  <span class="tc-preview tc-${v}"><span class="tc-side"><i class="tc-dot"></i><i class="tc-line w70"></i><i class="tc-line w55"></i><i class="tc-line w40"></i></span><span class="tc-main"><i class="tc-line strong w55"></i><i class="tc-line w85"></i><i class="tc-line w70"></i><i class="tc-pill"></i></span></span>
+  <span class="tc-label">${l}${on ? `<span class="tc-check">${ic('check', 'xs')}</span>` : v === 'light' ? '<span class="tc-soon">Soon</span>' : ''}</span></button>`;
 function settingsBody() {
   const st = state.settings, sec = st.sec, p = state.prefs, d = st.draft;
   if (sec === 'profile') return `
     ${group('', `<div class="identity">${av({ name: d.name || S.me.name }, 's40')}<div class="k"><b id="id-name">${esc(d.name || S.me.name)}</b><span>${esc(S.me.email)}</span></div><button class="btn sm" data-soon="photo">Change photo</button></div>`)}
     ${group('Details', row('Name', '', `<input class="inp inline" id="pf-name" value="${esc(d.name)}" aria-label="Name" autocomplete="name">`) + row('Email', '', `<span class="locked">${ic('lock', 'xs')}<span>${esc(S.me.email)}</span></span>`))}
-    ${group('Signature', `<div class="set-row stack"><textarea class="inp" id="pf-sig" aria-label="Signature" rows="3">${esc(d.signature)}</textarea></div>`)}`;
+    ${group('Signature', `<div class="set-row stack">${editorHTML('pf-sig', d.signature, 'Signature', 'Your name, title or a short sign-off', 'sig-rte')}</div>`)}`;
   if (sec === 'accounts') return `
     ${group('Connected accounts', S.accounts.map(a => row(esc(a.kind), mail(a.email), `<button class="btn sm ${a.connected ? 'danger' : 'primary'}" data-conn="${a.id}">${a.connected ? 'Disconnect' : 'Reconnect'}</button>`, av(a, 's40', a.color))).join(''))}
     ${S.accounts.filter(a => a.connected).map(a => group(`Sync · ${esc(a.kind)}`, row('Check for mail', '', ddPill(`sync:${a.id}:sync`, SYNC_OPTS.sync.find(o => o[0] === a.sync)[1])) + row('Keep mail for', '', ddPill(`sync:${a.id}:days`, SYNC_OPTS.days.find(o => o[0] === a.days)[1])))).join('')}
     ${group('Add an account', [['G', 'Gmail'], ['P', 'Proton Mail'], ['@', 'Other (IMAP)']].map(([l, n]) => row(n, '', `<button class="btn sm" data-soon="${n}">Connect</button>`, `<span class="provider">${l}</span>`)).join(''))}`;
   if (sec === 'appearance') return `
-    ${group('Theme', optRows('theme', [['dark', 'Dark'], ['light', 'Light']], 'dark'))}
-    ${group('Density', optRows('density', [['comfortable', 'Comfortable'], ['compact', 'Compact']], p.density))}
-    ${group('Preview lines', optRows('lines', [[0, 'None'], [1, 'One line'], [2, 'Two lines']], p.lines))}`;
+    ${group('Theme', `<div class="theme-cards" role="radiogroup" aria-label="Theme">${themeCard('dark', 'Dark', true)}${themeCard('light', 'Light', false)}</div>`)}
+    ${group('List', row('Density', '', segCtl('density', [['comfortable', 'Comfortable'], ['compact', 'Compact']], p.density)) + row('Preview lines', '', segCtl('lines', [[0, 'None'], [1, 'One'], [2, 'Two']], p.lines)))}`;
   if (sec === 'notifications') return `
     ${group('General', row('New mail alerts', '', tog('notify', p.notify, 'New mail alerts')) + row('Sound', '', tog('sound', p.sound, 'Sound')))}
     ${group('Per account', S.accounts.map(a => row(esc(a.kind), mail(a.email), tog('acct:' + a.id, p.notifyAcct[a.id] && p.notify, 'Alerts for ' + a.email), av(a, 's40', a.color))).join(''))}`;
@@ -758,12 +893,12 @@ const profileDirty = () => { const st = state.settings; return st && (st.draft.n
 function settingsHTML() {
   const st = state.settings, sec = st.sec, meta = SET_NAV.find(n => n[0] === sec);
   return `<div class="scrim" data-close-settings></div>
-  <div class="settings-dialog" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="settings-dialog ${profileDirty() ? 'has-pill' : ''}" role="dialog" aria-modal="true" aria-label="Settings">
     <nav class="settings-rail" aria-label="Settings sections"><div class="sr-title">Settings</div>
       ${SET_NAV.map(([id, n, i]) => `<button class="nav ${sec === id ? 'sel' : ''}" data-set-sec="${id}" aria-current="${sec === id}" title="${n}">${ic(i)}<span class="lbl">${n}</span></button>`).join('')}</nav>
     <div class="settings-pane"><div class="pane-inner"><h2>${meta[1]}</h2>${settingsBody()}</div></div>
     <button class="icon-btn filled settings-close" data-close-settings aria-label="Close settings">${ic('x')}</button>
-    <div class="savebar" ${profileDirty() ? '' : 'hidden'} role="region" aria-label="Unsaved changes"><span>Unsaved changes</span><button class="btn sm ghost" data-pf-cancel>Cancel</button><button class="btn sm primary" data-pf-save>Save</button></div>
+    <div class="savebar" ${profileDirty() ? '' : 'hidden'} role="region" aria-label="Unsaved changes"><span class="sb-t">Unsaved changes</span><button class="btn sm ghost" data-pf-cancel>Discard</button><button class="btn sm primary" data-pf-save>${ic('check', 'xs sb-ck')}<span>Save</span></button></div>
   </div>`;
 }
 function renderSettings(fresh = false) {
@@ -772,15 +907,20 @@ function renderSettings(fresh = false) {
   const top = root.querySelector('.settings-pane')?.scrollTop || 0;
   const focusId = document.activeElement?.id;
   root.innerHTML = settingsHTML();
+  glide(root.querySelector('.settings-rail'), '.nav.sel', 'rail');
+  root.querySelectorAll('[data-glide]').forEach(c => glide(c, 'button.on', c.dataset.glide));
   if (fresh) root.querySelector('.pane-inner').classList.add('fresh');
   else root.querySelector('.settings-pane').scrollTop = top;
-  if (focusId && ['pf-name', 'pf-sig'].includes(focusId)) { const el = $('#' + focusId); el.focus(); el.setSelectionRange?.(el.value.length, el.value.length); }
+  if (focusId === 'pf-name') { const el = $('#pf-name'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  if (focusId === 'pf-sig') caretEnd($('#pf-sig'));
 }
 function updateSavebar() {
   const bar = $('#settings-root .savebar'); if (!bar) return;
   const dirty = profileDirty();
   if (dirty && bar.hidden) { bar.hidden = false; bar.classList.remove('out'); }
-  if (!dirty && !bar.hidden) { bar.classList.add('out'); setTimeout(() => { if (!profileDirty()) bar.hidden = true; }, 180); }
+  if (dirty && bar.classList.contains('out')) bar.classList.remove('out');
+  if (!dirty && !bar.hidden && !bar.classList.contains('saved')) { bar.classList.add('out'); setTimeout(() => { if (!profileDirty()) { bar.hidden = true; bar.classList.remove('out'); bar.querySelector('[data-pf-save] span').textContent = 'Save'; bar.querySelector('.sb-t').textContent = 'Unsaved changes'; } }, 180); }
+  $('#settings-root .settings-dialog')?.classList.toggle('has-pill', !bar.hidden && !bar.classList.contains('out'));
 }
 let lastFocus = null;
 function openSettings(sec) {
@@ -795,7 +935,7 @@ function closeSettings() {
   if (!state.settings || state.settings.closing) return;
   state.settings.closing = true;
   hideOverlay($('#settings-root'), () => {
-    state.settings = null; renderSettings();
+    state.settings = null; renderSettings(); GLIDE.rail = null; Object.keys(GLIDE).filter(k => k.startsWith('seg:')).forEach(k => delete GLIDE[k]);
     if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
   });
 }
@@ -826,6 +966,7 @@ document.addEventListener('click', e => {
   if (d.filter) { state.filter = d.filter; renderListHead(); renderList(); return; }
   if (d.sft) { state.sf[d.sft] = !state.sf[d.sft]; renderSide(); renderListHead(); renderList(); $(`[data-sft="${d.sft}"]`)?.focus({ preventScroll: true }); return; }
   if ('clearSearch' in d) { state.q = ''; state.sf = EMPTY_SF(); state.showSearchFilters = false; render(); return; }
+  if (d.fmt) return runFormat(t);
   if ('compose' in d) return openCompose();
   if ('back' in d) { const to = state.pane === 'reading' ? 'list' : 'mailboxes'; setPane(to); if (to === 'list') state.sel = null; renderMain(); return; }
   if (d.act) return act(d.act, t);
@@ -840,13 +981,13 @@ document.addEventListener('click', e => {
   if (d.rmAtt) { state.compose.atts.splice(+d.rmAtt, 1); rerenderCompose(); autosave(); return; }
   if ('discard' in d) { const c = state.compose; clearTimeout(saveT); saveT = null; if (c.draftId) { const i = msgs.findIndex(m => m.id === c.draftId); if (i >= 0) msgs.splice(i, 1); } return closeCompose(() => { renderMain(); toast('Draft discarded'); }); }
   if ('send' in d) {
-    const c = state.compose; c.body = $('#c-body').value; c.subject = $('#c-subj').value;
+    const c = state.compose; c.body = $('#c-body').innerHTML; c.subject = $('#c-subj').value;
     const pending = $('#c-to-input').value.trim(); if (pending) addRecipient('to', pending);
     if (!state.compose.to.length) { toast('Add at least one recipient'); return; }
     clearTimeout(saveT); saveT = null;
     let d0 = msgs.find(m => m.id === c.draftId);
     if (!d0) { d0 = { id: 's' + Date.now(), unread: false, starred: false, tags: [], thread: [], from: { ...S.me } }; msgs.push(d0); }
-    Object.assign(d0, { folder: 'sent', acct: c.acct, to: c.to, subject: c.subject || '(no subject)', body: `<p>${esc(c.body).replace(/\n/g, '<br>')}</p>`, date: new Date(), attachments: c.atts, ai: { summary: 'A message you sent.', needs: 'No action needed', kind: 'none' } });
+    Object.assign(d0, { folder: 'sent', acct: c.acct, to: c.to, subject: c.subject || '(no subject)', body: c.body, date: new Date(), attachments: c.atts, ai: { summary: 'A message you sent.', needs: 'No action needed', kind: 'none' } });
     return closeCompose(() => { renderMain(); toast('Moved to Sent'); });
   }
   // settings
@@ -864,7 +1005,11 @@ document.addEventListener('click', e => {
     if (d.pref === 'theme') { if (d.val === 'light') toast('Light theme is coming soon.'); return; }
     state.prefs[d.pref] = d.pref === 'lines' ? +d.val : d.val; renderSettings(); renderList(); $(`[data-pref="${d.pref}"][data-val="${d.val}"]`)?.focus({ preventScroll: true }); return;
   }
-  if ('pfSave' in d) { const st = state.settings; S.me.name = st.draft.name.trim() || S.me.name; st.draft.name = S.me.name; state.prefs.signature = st.draft.signature; updateSavebar(); renderSide(); toast('Profile saved'); return; }
+  if ('pfSave' in d) {
+    const st = state.settings; S.me.name = st.draft.name.trim() || S.me.name; st.draft.name = S.me.name; state.prefs.signature = st.draft.signature;
+    const bar = $('#settings-root .savebar'); bar.classList.add('saved'); bar.querySelector('[data-pf-save] span').textContent = 'Saved'; bar.querySelector('.sb-t').textContent = 'All changes saved';
+    renderSide(); setTimeout(() => { bar.classList.remove('saved'); updateSavebar(); }, 900); return;
+  }
   if ('pfCancel' in d) { const st = state.settings; st.draft = { name: S.me.name, signature: state.prefs.signature }; renderSettings(); return; }
   if (d.conn) { const a = acctById(d.conn); a.connected = !a.connected; if (!a.connected && state.acct === a.id) state.acct = null; if (msgs.find(m => m.id === state.sel)?.acct === a.id && !a.connected) state.sel = null; renderSettings(); renderMain(); toast(a.connected ? `${a.email} reconnected` : `${a.email} disconnected`); return; }
   if (d.soon) return toast(SOON[d.soon] || `${d.soon} sign-in isn’t available right now.`);
@@ -882,7 +1027,7 @@ document.addEventListener('keydown', e => {
   if (MENU.el) {
     const keys = { ArrowDown: [1], ArrowUp: [-1], Home: [0, 'home'], End: [0, 'end'] };
     if (keys[e.key]) { e.preventDefault(); return moveMenuFocus(...keys[e.key]); }
-    if (e.key === 'Escape') { e.preventDefault(); const a = MENU.anchor; closeMenu(); if (a?.isConnected) a.focus({ preventScroll: true }); return; }
+    if (e.key === 'Escape') { e.preventDefault(); const a = MENU.anchor, back = MENU.noRefocus && RTE_RANGE?.area?.isConnected ? RTE_RANGE.area : null; closeMenu(); if (back) restoreRange(back); else if (a?.isConnected) a.focus({ preventScroll: true }); return; }
     if (e.key === 'Tab' && !MENU.combo) { closeMenu(); return; }
     if (MENU.combo && e.key === 'Enter') {
       const rows = menuRows(); const i = rows.findIndex(r => r.classList.contains('active'));
@@ -915,8 +1060,8 @@ document.addEventListener('input', e => {
     return;
   }
   if (t.dataset.rinput) { showSugg(t.dataset.rinput, t); return; }
-  if (t.id === 'c-subj' || t.id === 'c-body') { state.compose[t.id === 'c-subj' ? 'subject' : 'body'] = t.value; if (t.id === 'c-subj') $('.sheet-h h2').textContent = t.value || 'New message'; autosave(); return; }
-  if (t.id === 'pf-sig') { state.settings.draft.signature = t.value; updateSavebar(); return; }
+  if (t.id === 'c-subj' || t.id === 'c-body') { state.compose[t.id === 'c-subj' ? 'subject' : 'body'] = t.id === 'c-body' ? t.innerHTML : t.value; if (t.id === 'c-subj') $('.sheet-h h2').textContent = t.value || 'New message'; autosave(); return; }
+  if (t.id === 'pf-sig') { state.settings.draft.signature = t.innerHTML; updateSavebar(); return; }
   if (t.id === 'pf-name') { state.settings.draft.name = t.value; const b = $('#id-name'); if (b) b.textContent = t.value || S.me.name; updateSavebar(); return; }
 });
 document.addEventListener('focusin', e => { if (e.target.id === 'q' && !state.showSearchFilters) { state.showSearchFilters = true; renderListHead(); const ni = $('#q'); ni.focus(); ni.setSelectionRange(ni.value.length, ni.value.length); } });
