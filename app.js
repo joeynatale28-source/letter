@@ -1,6 +1,8 @@
 /* Letter — mail client UI. Content comes from data.js until real accounts are connected. */
 {
 const S = window.MAIL_DATA;
+/* Real accounts plug in through window.LetterHooks (letter-cloud.js). With no hooks, everything below works on data.js as before. */
+const H = () => window.LetterHooks || {};
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -83,7 +85,7 @@ const inFolder = (m, f) => {
   if (f === 'all') return !['spam', 'trash'].includes(m.folder);
   if (f === 'starred') return m.starred && m.folder !== 'trash';
   if (f.startsWith('tag:')) return m.tags.includes(f.slice(4)) && m.folder !== 'trash';
-  return m.folder === f;
+  return m.folder === f || (m.labels || []).includes(f);
 };
 const folderName = f => f.startsWith('tag:') ? (tagById(f.slice(4))?.name || 'Tag') : (FOLDERS.find(x => x.id === f) || S.customFolders.find(x => x.id === f) || { name: 'Mail' }).name;
 const countIn = f => msgs.filter(m => inFolder(m, f)).length;
@@ -136,7 +138,7 @@ function visible() {
   if (hasQuery()) {
     const f = state.sf;
     list = msgs.filter(m => live(m) && (f.folder ? inFolder(m, f.folder) : m.folder !== 'trash' && m.folder !== 'spam'))
-      .filter(m => !q || [m.from.name, m.from.email, m.subject, plain(m.body)].join(' ').toLowerCase().includes(q))
+      .filter(m => !q || m._hit === q || [m.from.name, m.from.email, m.subject, plain(m.body)].join(' ').toLowerCase().includes(q))
       .filter(m => (!f.att || m.attachments.length) && (!f.unread || m.unread) && (!f.flagged || m.starred) && (!f.tag || m.tags.includes(f.tag)))
       .filter(m => !f.date || (now - m.date) <= ({ today: 1, week: 7, month: 31 }[f.date]) * DAY && (f.date !== 'today' || day0(m.date) === today0));
   } else {
@@ -289,7 +291,7 @@ function renderSide() {
   const accts = S.accounts.map(a => {
     const n = a.connected ? msgs.filter(m => m.acct === a.id && inFolder(m, 'inbox') && m.unread).length : 0;
     return `<button class="nav acct ${!hasQuery() && state.acct === a.id ? 'sel' : ''} ${a.connected ? '' : 'off'}" data-acct="${a.id}">
-      ${av(a, 's32', a.color)}<span class="who"><b>${esc(a.kind)}</b><span>${esc(a.email)}</span></span>${a.connected ? cnt(n) : '<span class="count quiet">Off</span>'}</button>`;
+      ${av(a, 's32', a.color)}<span class="who"><b>${esc(a.kind)}</b><span>${esc(a.email)}</span></span>${a.connected ? cnt(n) : `<span class="count quiet">${a.reconnect ? 'Reconnect' : 'Off'}</span>`}</button>`;
   }).join('');
   const folders = FOLDERS.map(f => {
     const inbox = f.id === 'inbox';
@@ -348,7 +350,7 @@ function rowHTML(m, q, anim, n) {
   const a = acctById(m.acct);
   const tag = m.tags.map(tagById).find(Boolean);
   const status = state.prefs.needs && m.ai.kind !== 'none' ? `<span class="ai-badge needs" title="${esc(m.ai.needs)}">${ic(m.ai.kind === 'reply' ? 'reply' : 'check')}${m.ai.kind === 'reply' ? 'Needs reply' : 'Needs action'}</span>` : '';
-  const sum = state.prefs.ai ? `<span class="ai-badge hover-only only-ic" title="Has an AI summary" aria-label="Has an AI summary">${ic('spark')}</span>` : '';
+  const sum = state.prefs.ai && m.ai.summary ? `<span class="ai-badge hover-only only-ic" title="Has an AI summary" aria-label="Has an AI summary">${ic('spark')}</span>` : '';
   const showAcct = state.folder === 'inbox' && !state.acct || hasQuery();
   const who = m.folder === 'sent' || m.folder === 'drafts' ? 'To: ' + m.to.map(t => t.name).join(', ') : m.from.name;
   return `<div class="row ${m.unread ? 'unread' : ''} ${state.sel === m.id ? 'sel' : ''} ${anim ? 'enter' : ''}"${anim ? ` style="animation-delay:${Math.min(n, 8) * 16}ms"` : ''} data-id="${m.id}" role="button" tabindex="0" aria-label="${esc(m.from.name)}: ${esc(m.subject)}${m.unread ? ', unread' : ''}">
@@ -412,7 +414,7 @@ function readHTML() {
   const a = acctById(m.acct);
   const tags = m.tags.map(tagById).filter(Boolean).map(t => `<span class="tagchip" style="--c:${t.color}"><i></i>${esc(t.name)}</span>`).join('');
   let ai = '';
-  if (state.prefs.ai) {
+  if (state.prefs.ai && m.ai.summary) {
     const st = state.summarized[m.id];
     if (m.long && !st) {
       ai = `<div class="summarize-row"><span>Long email</span><button class="btn" data-summarize="${m.id}">${ic('spark', 'sm')}Summarize</button></div>`;
@@ -538,7 +540,7 @@ function select(id) {
   if (m.folder === 'drafts') { openCompose({ draft: m }); return; }
   const changed = state.sel !== id;
   if (state.compose && isDocked()) { if (saveT) saveDraft(); const had = state.compose.draftId; closeCompose(() => { if (had) toast('Draft saved'); }); }   // reading a message puts the draft away
-  state.sel = id; m.unread = false;
+  state.sel = id; if (m.unread) H().onRead?.(m); m.unread = false; H().onOpen?.(m);
   if (isNarrow()) setPane('reading');
   renderTop(); renderSide(); renderList(); renderRead(changed && !isNarrow());
   if (changed) $('#read .read-scroll')?.scrollTo(0, 0);
@@ -549,6 +551,7 @@ function goFolder(f, acct = null) {
   if (isNarrow()) setPane('list');
   const first = visible()[0];
   state.sel = !isNarrow() && first ? first.id : null;
+  H().onFolder?.(f, acct);
   state.animRows = true; render();   // mail is local: no skeleton flash between folders, rows just fade in
 }
 function moreItems(m) {
@@ -560,7 +563,7 @@ function moreItems(m) {
     { v: 'unread', label: 'Mark as unread', icon: ic('mail') },
     { v: 'move', label: 'Move to…', icon: ic('move') },
     { sep: true },
-    { v: 'delete', label: inTrash ? 'Delete forever' : 'Delete', icon: ic('trash'), danger: true },
+    ...(inTrash && H().isReal?.(m) ? [{ v: 'untrash', label: 'Restore to Inbox', icon: ic('inbox') }] : [{ v: 'delete', label: inTrash ? 'Delete forever' : 'Delete', icon: ic('trash'), danger: true }]),
   ];
 }
 let busy = false;
@@ -573,20 +576,22 @@ async function act(kind, btn) {
   const moveTo = async (to, label, anim) => {
     busy = true;
     await animateRowOut(m.id, anim);
-    const from = m.folder; m.folder = to; nextSel(); refresh(); busy = false;
-    toast(label, () => { m.folder = from; state.sel = m.id; if (isNarrow()) setPane('reading'); renderMain(); }, anim === 'delete' ? 'danger' : '');
+    const from = m.folder; m.folder = to; H().onMove?.(m, to, from); nextSel(); refresh(); busy = false;
+    toast(label, () => { m.folder = from; H().onMove?.(m, from, to); state.sel = m.id; if (isNarrow()) setPane('reading'); renderMain(); }, anim === 'delete' ? 'danger' : '');
   };
   if (kind === 'reply' || kind === 'replyAll' || kind === 'forward') return openCompose({ mode: kind, msg: m });
   if (kind === 'archive') return moveTo('archive', 'Archived', 'archive');
   if (kind === 'delete') {
     if (m.folder === 'trash') {
+      if (H().isReal?.(m)) return toast('Letter only moves mail to Trash; it empties itself after 30 days.');
       busy = true; await animateRowOut(m.id, 'delete');
       msgs.splice(msgs.indexOf(m), 1); nextSel(); refresh(); busy = false;
       return toast('Deleted forever', null, 'danger');
     }
     return moveTo('trash', 'Moved to Trash', 'delete');
   }
-  if (kind === 'unread') { m.unread = true; state.sel = isNarrow() ? null : m.id; if (isNarrow()) setPane('list'); renderMain(); return toast('Marked as unread'); }
+  if (kind === 'untrash') return moveTo('inbox', 'Restored to Inbox', 'archive');
+  if (kind === 'unread') { m.unread = true; H().onUnread?.(m); state.sel = isNarrow() ? null : m.id; if (isNarrow()) setPane('list'); renderMain(); return toast('Marked as unread'); }
   if (kind === 'more') return openMenu(btn, moreItems(m), v => act(v, btn), { label: 'More actions' });
   if (kind === 'move') {
     const safe = [['inbox', 'Inbox', 'inbox'], ['archive', 'Archive', 'archive']].filter(([id]) => id !== m.folder);
@@ -746,8 +751,8 @@ addEventListener('resize', () => { if (state.compose) { dockCompose(); const sh 
 let saveT;
 function openCompose({ mode, msg, draft } = {}) {
   const sig = isBlank(state.prefs.signature) ? '' : `<div><br></div><div class="sig">${state.prefs.signature}</div>`;
-  let c = { to: [], cc: [], bcc: [], showCc: false, subject: '', body: sig, acct: state.acct || 'g', atts: [], saved: '', draftId: null };
-  if (!acctById(c.acct)?.connected) c.acct = (S.accounts.find(a => a.connected) || S.accounts[0]).id;
+  let c = { to: [], cc: [], bcc: [], showCc: false, subject: '', body: sig, acct: state.acct || S.accounts[0]?.id, atts: [], saved: '', draftId: null };
+  if (!acctById(c.acct)?.connected) c.acct = (S.accounts.find(a => a.connected) || S.accounts[0])?.id;
   if (msg) {
     c.acct = msg.acct;
     const reSubj = msg.subject.replace(/^(re|fwd):\s*/i, '');
@@ -795,7 +800,7 @@ function saveDraft() {
     msgs.push(d); c.draftId = d.id;
   }
   Object.assign(d, { acct: c.acct, to: c.to.length ? c.to : [{ name: '(no recipient)', email: '' }], subject: c.subject || '(no subject)', body: c.body, date: new Date(), attachments: c.atts });
-  c.saved = 'Saved'; updateSaved(); renderSide();
+  c.saved = 'Saved'; updateSaved(); renderSide(); H().onDraft?.(d, c);
   if (state.folder === 'drafts') renderList();
 }
 function updateSaved() { const s = $('#c-saved'); if (s && state.compose) s.innerHTML = state.compose.saved === 'Saved' ? `${ic('check', 'xs')}Saved` : esc(state.compose.saved); }
@@ -846,7 +851,8 @@ function showSugg(field, input) {
 }
 
 /* ---------- Settings (modeled on Daylight's Settings dialog) ---------- */
-const SET_NAV = [['profile', 'Profile', 'user'], ['accounts', 'Accounts', 'at'], ['appearance', 'Appearance', 'contrast'], ['notifications', 'Notifications', 'bell'], ['tags', 'Tags', 'tag'], ['ai', 'AI', 'spark'], ['about', 'About', 'info']];
+const SET_NAV_BASE = [['profile', 'Profile', 'user'], ['accounts', 'Accounts', 'at'], ['appearance', 'Appearance', 'contrast'], ['notifications', 'Notifications', 'bell'], ['tags', 'Tags', 'tag'], ['ai', 'AI', 'spark'], ['about', 'About', 'info']];
+const navList = () => H().isOwner?.() ? [...SET_NAV_BASE.slice(0, -1), ['admin', 'Admin', 'lock'], SET_NAV_BASE.at(-1)] : SET_NAV_BASE;
 const TAG_COLORS = ['#6B9AF0', '#4DBDB3', '#E0AE57', '#E57FA6', '#A58BEF', '#8DBA78', '#EC7067', '#A3A3A3'];
 const tog = (key, on, label) => `<button class="tog ${on ? 'on' : ''}" data-tog="${key}" role="switch" aria-checked="${on}" aria-label="${esc(label)}"></button>`;
 const mail = e => esc(e).replace('@', '@<wbr>');   // lets long addresses break after the @, never mid-word
@@ -861,11 +867,12 @@ const themeCard = (v, l, on) => `<button class="theme-card ${on ? 'sel' : ''}" r
   <span class="tc-label">${l}${on ? `<span class="tc-check">${ic('check', 'xs')}</span>` : v === 'light' ? '<span class="tc-soon">Soon</span>' : ''}</span></button>`;
 function settingsBody() {
   const st = state.settings, sec = st.sec, p = state.prefs, d = st.draft;
+  const custom = H().settings?.(sec); if (custom != null) return custom;
   if (sec === 'profile') return `
     ${group('', `<div class="identity">${av({ name: d.name || S.me.name }, 's40')}<div class="k"><b id="id-name">${esc(d.name || S.me.name)}</b><span>${esc(S.me.email)}</span></div><button class="btn sm" data-soon="photo">Change photo</button></div>`)}
     ${group('Details', row('Name', '', `<input class="inp inline" id="pf-name" value="${esc(d.name)}" aria-label="Name" autocomplete="name">`) + row('Email', '', `<span class="locked">${ic('lock', 'xs')}<span>${esc(S.me.email)}</span></span>`))}
     ${group('Signature', `<div class="set-row stack">${editorHTML('pf-sig', d.signature, 'Signature', 'Your name, title or a short sign-off', 'sig-rte')}</div>`)}`;
-  if (sec === 'accounts') return `
+  if (sec === 'accounts') return `${H().accountsTop?.() || ''}
     ${group('Connected accounts', S.accounts.map(a => row(esc(a.kind), mail(a.email), `<button class="btn sm ${a.connected ? 'danger' : 'primary'}" data-conn="${a.id}">${a.connected ? 'Disconnect' : 'Reconnect'}</button>`, av(a, 's40', a.color))).join(''))}
     ${S.accounts.filter(a => a.connected).map(a => group(`Sync · ${esc(a.kind)}`, row('Check for mail', '', ddPill(`sync:${a.id}:sync`, SYNC_OPTS.sync.find(o => o[0] === a.sync)[1])) + row('Keep mail for', '', ddPill(`sync:${a.id}:days`, SYNC_OPTS.days.find(o => o[0] === a.days)[1])))).join('')}
     ${group('Add an account', [['G', 'Gmail'], ['P', 'Proton Mail'], ['@', 'Other (IMAP)']].map(([l, n]) => row(n, '', `<button class="btn sm" data-soon="${n}">Connect</button>`, `<span class="provider">${l}</span>`)).join(''))}`;
@@ -891,11 +898,11 @@ function settingsBody() {
 }
 const profileDirty = () => { const st = state.settings; return st && (st.draft.name !== S.me.name || st.draft.signature !== state.prefs.signature); };
 function settingsHTML() {
-  const st = state.settings, sec = st.sec, meta = SET_NAV.find(n => n[0] === sec);
+  const st = state.settings, sec = st.sec, meta = navList().find(n => n[0] === sec) || SET_NAV_BASE[0];
   return `<div class="scrim" data-close-settings></div>
   <div class="settings-dialog ${profileDirty() ? 'has-pill' : ''}" role="dialog" aria-modal="true" aria-label="Settings">
     <nav class="settings-rail" aria-label="Settings sections"><div class="sr-title">Settings</div>
-      ${SET_NAV.map(([id, n, i]) => `<button class="nav ${sec === id ? 'sel' : ''}" data-set-sec="${id}" aria-current="${sec === id}" title="${n}">${ic(i)}<span class="lbl">${n}</span></button>`).join('')}</nav>
+      ${navList().map(([id, n, i]) => `<button class="nav ${sec === id ? 'sel' : ''}" data-set-sec="${id}" aria-current="${sec === id}" title="${n}">${ic(i)}<span class="lbl">${n}</span></button>`).join('')}</nav>
     <div class="settings-pane"><div class="pane-inner"><h2>${meta[1]}</h2>${settingsBody()}</div></div>
     <button class="icon-btn filled settings-close" data-close-settings aria-label="Close settings">${ic('x')}</button>
     <div class="savebar" ${profileDirty() ? '' : 'hidden'} role="region" aria-label="Unsaved changes"><span class="sb-t">Unsaved changes</span><button class="btn sm ghost" data-pf-cancel>Discard</button><button class="btn sm primary" data-pf-save>${ic('check', 'xs sb-ck')}<span>Save</span></button></div>
@@ -913,6 +920,7 @@ function renderSettings(fresh = false) {
   else root.querySelector('.settings-pane').scrollTop = top;
   if (focusId === 'pf-name') { const el = $('#pf-name'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
   if (focusId === 'pf-sig') caretEnd($('#pf-sig'));
+  H().afterSettings?.(root);
 }
 function updateSavebar() {
   const bar = $('#settings-root .savebar'); if (!bar) return;
@@ -955,10 +963,10 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (d.dd) return openDropdown(t);
   if ('more' in d) return act('more', t);
-  if (d.star) { e.stopPropagation(); const m = msgs.find(x => x.id === d.star); m.starred = !m.starred; renderSide(); renderList(); renderRead(); popStar(d.star); return; }
+  if (d.star) { e.stopPropagation(); const m = msgs.find(x => x.id === d.star); m.starred = !m.starred; H().onStar?.(m); renderSide(); renderList(); renderRead(); popStar(d.star); return; }
   if (d.id) return select(d.id);
   if (d.folder) return goFolder(d.folder);
-  if (d.acct) { const a = acctById(d.acct); if (!a.connected) return openSettings('accounts'); return goFolder('inbox', state.acct === d.acct ? null : d.acct); }
+  if (d.acct) { const a = acctById(d.acct); if (!a || !a.connected) return openSettings('accounts'); return goFolder('inbox', state.acct === d.acct ? null : d.acct); }
   if ('addAccount' in d) return openSettings('accounts');
   if (d.openSettings) return openSettings(d.openSettings);
   if ('closeSettings' in d) return closeSettings();
@@ -979,12 +987,18 @@ document.addEventListener('click', e => {
   if ('cc' in d) { state.compose.showCc = !state.compose.showCc; rerenderCompose(state.compose.showCc ? 'cc' : 'to'); return; }
   if (d.rm) { const [f, i] = d.rm.split(':'); state.compose[f].splice(+i, 1); rerenderCompose(f); autosave(); return; }
   if (d.rmAtt) { state.compose.atts.splice(+d.rmAtt, 1); rerenderCompose(); autosave(); return; }
-  if ('discard' in d) { const c = state.compose; clearTimeout(saveT); saveT = null; if (c.draftId) { const i = msgs.findIndex(m => m.id === c.draftId); if (i >= 0) msgs.splice(i, 1); } return closeCompose(() => { renderMain(); toast('Draft discarded'); }); }
+  if ('discard' in d) { const c = state.compose; clearTimeout(saveT); saveT = null; if (c.draftId) { const i = msgs.findIndex(m => m.id === c.draftId); if (i >= 0) { H().onDiscard?.(msgs[i]); msgs.splice(i, 1); } } return closeCompose(() => { renderMain(); toast('Draft discarded'); }); }
   if ('send' in d) {
     const c = state.compose; c.body = $('#c-body').innerHTML; c.subject = $('#c-subj').value;
     const pending = $('#c-to-input').value.trim(); if (pending) addRecipient('to', pending);
     if (!state.compose.to.length) { toast('Add at least one recipient'); return; }
     clearTimeout(saveT); saveT = null;
+    if (H().onSend && H().isRealAcct?.(c.acct)) {   // real account: the server sends; the sheet stays open if it fails
+      if (c.sending) return; c.sending = true; t.disabled = true;
+      H().onSend(c, msgs.find(m => m.id === c.draftId)).then(() => { const i = msgs.findIndex(m => m.id === c.draftId); if (i >= 0) msgs.splice(i, 1); closeCompose(() => { renderMain(); toast('Sent'); }); })
+        .catch(err => { c.sending = false; t.disabled = false; toast(err?.message || 'Couldn’t send. Try again.', null, 'danger'); });
+      return;
+    }
     let d0 = msgs.find(m => m.id === c.draftId);
     if (!d0) { d0 = { id: 's' + Date.now(), unread: false, starred: false, tags: [], thread: [], from: { ...S.me } }; msgs.push(d0); }
     Object.assign(d0, { folder: 'sent', acct: c.acct, to: c.to, subject: c.subject || '(no subject)', body: c.body, date: new Date(), attachments: c.atts, ai: { summary: 'A message you sent.', needs: 'No action needed', kind: 'none' } });
@@ -1011,7 +1025,7 @@ document.addEventListener('click', e => {
     renderSide(); setTimeout(() => { bar.classList.remove('saved'); updateSavebar(); }, 900); return;
   }
   if ('pfCancel' in d) { const st = state.settings; st.draft = { name: S.me.name, signature: state.prefs.signature }; renderSettings(); return; }
-  if (d.conn) { const a = acctById(d.conn); a.connected = !a.connected; if (!a.connected && state.acct === a.id) state.acct = null; if (msgs.find(m => m.id === state.sel)?.acct === a.id && !a.connected) state.sel = null; renderSettings(); renderMain(); toast(a.connected ? `${a.email} reconnected` : `${a.email} disconnected`); return; }
+  if (d.conn) { const a = acctById(d.conn); if (!a) return; a.connected = !a.connected; if (!a.connected && state.acct === a.id) state.acct = null; if (msgs.find(m => m.id === state.sel)?.acct === a.id && !a.connected) state.sel = null; renderSettings(); renderMain(); toast(a.connected ? `${a.email} reconnected` : `${a.email} disconnected`); return; }
   if (d.soon) return toast(SOON[d.soon] || `${d.soon} sign-in isn’t available right now.`);
   if (d.tagColor) { state.settings.tagDraft.name = $('#tag-name').value; state.settings.tagDraft.color = d.tagColor; renderSettings(); return; }
   if ('tagCancel' in d) { state.settings.editTag = null; renderSettings(); return; }
@@ -1052,6 +1066,7 @@ document.addEventListener('input', e => {
   if (t.id === 'q') {
     state.q = t.value; clearTimeout(qT);
     qT = setTimeout(() => {
+      H().onSearch?.(state.q);
       const pos = t.selectionStart;
       renderSide(); renderListHead(); renderList();
       const ni = $('#q'); ni.focus(); ni.setSelectionRange(pos, pos);
@@ -1076,6 +1091,9 @@ matchMedia('(max-width: 860px)').addEventListener('change', ev => {
   else state.pane = state.sel ? 'reading' : 'list';
   render();
 });
+
+/* ---------- Bridge for letter-cloud.js (real accounts, Admin, banners) ---------- */
+window.LetterApp = { S, msgs, state, FOLDERS, render, renderMain: () => renderMain(), renderSettings, renderSide, renderList, renderRead, toast, openSettings, closeSettings, goFolder, visible, isNarrow: () => isNarrow(), esc, ic, av, group, row, k, mail, tog, fitAll: el => fitAll(el) };
 
 /* ---------- Boot ---------- */
 if (!isNarrow()) state.sel = visible()[0]?.id || null;

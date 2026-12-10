@@ -1,0 +1,74 @@
+/* Letter cloud: announcement strip, sign-in, real accounts, Admin and the OAuth consent screen. Same tokens as styles.css. */
+/* ---- announcement strip (copied from Daylight's landing.css) ---- */
+.banners { display: block; position: relative; z-index: 40; }
+.banners:empty { display: none; }
+.app { height: calc(100dvh - var(--banner-h, 0px)); }
+.strip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 9px 16px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.strip + .strip { border-top: 1px solid rgba(0,0,0,.14); }
+.strip.has-x { position: relative; padding-right: 46px; padding-left: 46px; }
+.strip .strip-in { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: inherit; text-decoration: none; }
+.strip a.strip-in:hover { text-decoration: underline; text-underline-offset: 3px; }
+.strip .arrow { transition: transform 200ms var(--ease); }
+.strip:hover .arrow { transform: translateX(2px); }
+.strip-x { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; color: inherit; opacity: .72; cursor: pointer; display: grid; place-items: center; padding: 0; transition: opacity 150ms linear, background 150ms linear; }
+.strip-x::after { display: none; }
+.strip-x:hover { opacity: 1; background: rgba(0,0,0,.14); }
+.strip-x:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+@media (max-width: 860px) { .strip { font-size: 12.5px; } }
+
+/* ---- Settings: sign-in and real accounts ---- */
+.lc-auth .inp { width: 100%; }
+.lc-auth-btns, .lc-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.lc-actions { padding: 10px 0 4px; }
+.lc-note { font-size: 12.5px; color: var(--ink2); line-height: 1.5; padding: 8px 0; }
+.lc-warn { color: var(--danger); }
+.lc-empty { font-size: 13px; color: var(--ink3); padding: 14px 0; border-bottom: 1px solid var(--line); }
+.set-row .btns { display: flex; gap: 6px; margin-left: auto; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.lc-folders { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 14px 54px; border-bottom: 1px solid var(--line); }
+.lc-folder { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--pill); background: var(--fill); font-size: 12px; color: var(--ink2); }
+.lc-folder b { color: var(--ink); font-weight: 600; }
+.lc-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.lc-pull { position: absolute; left: 50%; top: 8px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--ink2); opacity: 0; transition: opacity var(--fast) var(--ease); pointer-events: none; z-index: 5; }
+.lc-pull.on { opacity: 1; }
+.lc-pull.sync, .lc-pull.ready { animation: lc-spin .8s linear infinite; }
+.list { position: relative; }
+@keyframes lc-spin { to { transform: rotate(360deg); } }
+
+/* ---- Admin ---- */
+.lc-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; padding: 10px 0 6px; border-bottom: 1px solid var(--line); }
+.lc-tool { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); min-height: 32px; cursor: pointer; }
+.lc-tool input { accent-color: var(--accent); width: 16px; height: 16px; }
+.lc-tool em { font-style: normal; color: var(--danger); font-size: 11px; font-weight: 600; margin-left: 4px; }
+.lc-tools .lc-note, .lc-tools .lc-actions { grid-column: 1 / -1; }
+.lc-audit { display: flex; flex-direction: column; max-height: 360px; overflow: auto; border-bottom: 1px solid var(--line); }
+.lc-audit-row { display: grid; grid-template-columns: 110px 90px 130px minmax(0,1fr); gap: 10px; padding: 8px 0; font-size: 12.5px; border-bottom: 1px solid var(--line); color: var(--ink2); }
+.lc-audit-row:last-child { border-bottom: 0; }
+.lc-audit-row .x { color: var(--ink); font-weight: 550; }
+.lc-audit-row .r { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-audit-row.refused .x, .lc-audit-row.error .x { color: var(--danger); }
+@media (max-width: 640px) { .lc-audit-row { grid-template-columns: 1fr 1fr; } }
+.lc-bform .swatches { align-items: center; }
+.lc-custom-color { width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer; }
+.lc-custom-color input { width: 22px; height: 22px; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
+.lc-preview .strip { border-radius: var(--r-sm); }
+.lc-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px var(--line2); }
+.lc-review { padding: 10px 14px 6px; margin: 6px 0 12px; border-radius: var(--r-sm); background: var(--fill); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.lc-review b { color: var(--ink2); font-weight: 600; margin-right: 4px; }
+.lc-review-body { white-space: pre-wrap; max-height: 240px; overflow: auto; padding: 8px 0; color: var(--ink); line-height: 1.5; }
+
+/* ---- OAuth consent (Daylight's consent dialog, Letter tokens) ---- */
+.lc-consent-backdrop { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: rgba(0,0,0,.55); padding: 20px; }
+.lc-consent { width: min(480px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; background: var(--panel); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 26px 26px 20px; color: var(--ink); }
+.lc-consent h2 { font-size: 19px; font-weight: 650; letter-spacing: -.01em; text-align: center; margin: 0 0 6px; }
+.lc-consent p { font-size: 13.5px; color: var(--ink2); line-height: 1.5; margin: 0; }
+.lc-consent-origin { text-align: center; margin-bottom: 16px !important; color: var(--ink3) !important; font-size: 12.5px !important; }
+.lc-consent-account { padding: 10px 14px; border-radius: var(--r-sm); background: var(--fill); font-size: 13px; color: var(--ink2); margin-bottom: 14px; overflow-wrap: anywhere; }
+.lc-consent-account b { color: var(--ink); }
+.lc-consent-label { font-size: 11px !important; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: var(--ink3) !important; }
+.lc-consent .set-row:last-of-type { border-bottom: 0; }
+.lc-sensitive { color: var(--danger); font-size: 11px; font-weight: 600; margin-left: 6px; }
+.lc-consent-note { margin: 10px 0 !important; font-size: 12.5px !important; }
+.lc-consent-summary { font-size: 13px !important; margin: 4px 0 10px !important; }
+.lc-consent-error { color: var(--danger) !important; font-size: 13px !important; }
+.lc-consent-foot { text-align: center; font-size: 12px !important; color: var(--ink3) !important; margin-top: 12px !important; }
+.lc-consent-state { text-align: center; padding: 8px 0; display: flex; flex-direction: column; gap: 12px; align-items: center; }
