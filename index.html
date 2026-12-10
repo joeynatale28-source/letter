@@ -9,9 +9,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="letter-cloud.css?v=12">
 </head>
 <body>
+<div class="banners" id="banners" role="region" aria-label="Announcements"></div>
 <div class="app" id="app" data-pane="mailboxes">
   <header class="top">
     <button class="back" data-back aria-label="Back"><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span id="back-lbl">Mailboxes</span></button>
@@ -30,7 +32,13 @@
 <div id="compose-root"></div>
 <div id="settings-root"></div>
 <div class="toast-wrap" id="toasts" aria-live="polite"></div>
-<script src="data.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="data.js?v=12"></script>
+<script src="app.js?v=12"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+<script src="letter-banners.js?v=12"></script>
+<script src="letter-cloud.js?v=12"></script>
+<script src="letter-admin.js?v=12"></script>
+<script src="letter-oauth.js?v=12"></script>
 </body>
 </html>

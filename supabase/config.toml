@@ -1,0 +1,16 @@
+# Letter's Supabase project: "Letter Mail" (ref ojgyapkemxsinqvvhcvu). Hosted Auth toggles are set in the Dashboard.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
+
+# These functions check the caller themselves (supabase.auth.getUser), like Daylight's mcp function.
+[functions.mcp]
+verify_jwt = false
+
+[functions.mail]
+verify_jwt = false
+
+# The provider redirects the browser here without a Supabase token; bound to the owner's session by a one-time state + PKCE.
+[functions.mail-oauth]
+verify_jwt = false
